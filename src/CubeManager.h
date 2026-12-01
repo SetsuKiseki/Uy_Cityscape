@@ -5,7 +5,7 @@
 #include "CubeMesh.h"
 #include "Plane.h"
 
-// Owns the city: the cubes (plain data), the ground, the cube shader and the shared cube mesh.
+// Owns the city i.e. the cubes, the ground, the cube shader and the shared cube mesh.
 class CubeManager
 {
 public:
@@ -15,7 +15,7 @@ public:
     CubeManager(const CubeManager&) = delete;
     CubeManager& operator = (const CubeManager&) = delete;
 
-    void buildCity(int columns, int rows, float spacing); // builds the ground and buildings
+    void buildCity(int columns, int rows, float spacing);
     void clear();
     void update(float dt);
     void render(const glm::mat4& view, const glm::mat4& proj);
@@ -29,11 +29,14 @@ private:
     std::vector<Cube> m_buildings;
     Plane* m_pGround = nullptr;
 
-    // How cubes are drawn: the shape (mesh) and the shader program with its uniform locations
-    CubeMesh* m_pMesh = nullptr;
+    // How the cubes are drawn. The shape (mesh) and the shader program with its uniform locations
+    CubeMesh*      m_pMesh = nullptr;
+    wolf::Texture* m_pTexture = nullptr;
     GLuint m_program = 0;
     GLint  m_locTransformed = -1;
     GLint  m_locColor = -1;
+    GLint  m_locScale = -1;
+    GLint  m_locTileSize = -1;
 
     glm::vec3 m_boundsMin = glm::vec3(0.0f);
     glm::vec3 m_boundsMax = glm::vec3(0.0f);

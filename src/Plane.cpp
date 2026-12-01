@@ -1,5 +1,6 @@
 #include "Plane.h"
 #include <vector>
+#include <cstddef>   // offsetof
 
 struct PlaneVertex
 {
@@ -137,7 +138,7 @@ void Plane::_buildMesh(int subdivisions)
             GL_FLOAT,
             GL_FALSE,
             sizeof(PlaneVertex),
-            0
+            (void*)offsetof(PlaneVertex, u)   // uv starts 12 bytes in, after x, y, z
         );
         glEnableVertexAttribArray(uvAttr);
     }

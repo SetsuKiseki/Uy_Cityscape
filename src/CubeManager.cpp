@@ -7,24 +7,47 @@ static const float MAX_HEIGHT = 6.0f;
 static const float MIN_DEPTH  = 0.8f;
 static const float MAX_DEPTH  = 6.0f;
 
+static const float BRICK_TILE_SIZE = 3.0f;
+
 CubeManager::CubeManager()
 {
     // The program comes first, mesh asks where its attributes are
-    m_program = wolf::LoadShaders("data/cubeColor.vsh", "data/cube.fsh");
+    m_program = wolf::LoadShaders("data/cube.vsh", "data/cube.fsh");
     if(!m_program)
         printf("CubeManager failed to load cube shaders\n");
     else
     {
         m_locTransformed = glGetUniformLocation(m_program, "transformed");
         m_locColor = glGetUniformLocation(m_program, "u_color");
+        m_locScale       = glGetUniformLocation(m_program, "u_scale");
+        m_locTileSize    = glGetUniformLocation(m_program, "u_tileSize");
+
+        glUseProgram(m_program);
+        glUniform1i(glGetUniformLocation(m_program, "tex"), 0);
+        glUniform1f(m_locTileSize, BRICK_TILE_SIZE);  
     }
 
     m_pMesh = new CubeMesh(m_program);
+
+    // Textures
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+    m_pTexture = wolf::TextureManager::CreateTexture("textures/brick.tga");
+    m_pTexture->Bind(0);
+
+     // Wrap
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+    glGenerateMipmap(GL_TEXTURE_2D);
 }
 
 CubeManager::~CubeManager()
 {
     clear();
+    wolf::TextureManager::DestroyTexture(m_pTexture);
     delete m_pMesh;
     glDeleteProgram(m_program);
 }
@@ -47,6 +70,7 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
     m_pGround = new Plane(0);
     m_pGround -> setScale(glm::vec3(groundWidth, 1.0f, groundDepth));
     m_pGround -> setColor(0.25f, 0.25f, 0.28f);
+    m_pGround -> setTileSize(BRICK_TILE_SIZE);
 
     // Prevents buildings from touching neighbours
     const float maxWidth = wolf::min(MAX_WIDTH, spacing * 0.9f);
@@ -74,10 +98,12 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
                     width,
                     height,
                     depth),
-                glm::vec4(wolf::randFloat(0.3f, 1.0f),
-                          wolf::randFloat(0.3f, 1.0f),
-                          wolf::randFloat(0.3f, 1.0f),
-                          1.0f)
+                glm::vec4(
+                            wolf::randFloat(0.3f, 1.0f),
+                            wolf::randFloat(0.3f, 1.0f),
+                            wolf::randFloat(0.3f, 1.0f),
+                            1.0f
+                        )
             );
 
             m_buildings.push_back(building);
@@ -102,6 +128,9 @@ void CubeManager::update(float dt)
 
 void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 {
+    // Bind the shared texture to unit 0 each frame; the ground and every building read from it
+    m_pTexture->Bind(0);
+
     if(m_pGround)
         m_pGround -> render(view, proj);
 
@@ -123,6 +152,11 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
             m_locColor,
             1,
             glm::value_ptr(building.getColor()));
+        // This cube's scale, so the shader can size the UVs per face (without it the shader sees 0,0,0)
+        glUniform3fv(
+            m_locScale,
+            1,
+            glm::value_ptr(building.getScale()));
 
         m_pMesh->draw();
     }
