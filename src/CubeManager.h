@@ -2,8 +2,10 @@
 #include <vector>
 #include "../wolf/wolf.h"
 #include "Cube.h"
+#include "CubeMesh.h"
 #include "Plane.h"
 
+// Owns the city: the cubes (plain data), the ground, the cube shader and the shared cube mesh.
 class CubeManager
 {
 public:
@@ -24,8 +26,14 @@ public:
     const glm::vec3& getBoundsMax() const {return m_boundsMax;}
 
 private:
-    std::vector<Cube*> m_buildings;
+    std::vector<Cube> m_buildings;
     Plane* m_pGround = nullptr;
+
+    // How cubes are drawn: the shape (mesh) and the shader program with its uniform locations
+    CubeMesh* m_pMesh = nullptr;
+    GLuint m_program = 0;
+    GLint  m_locTransformed = -1;
+    GLint  m_locColor = -1;
 
     glm::vec3 m_boundsMin = glm::vec3(0.0f);
     glm::vec3 m_boundsMax = glm::vec3(0.0f);

@@ -4,8 +4,10 @@
 class Cube
 {
     public:
-        Cube();
-        ~Cube();
+        Cube() {}
+        Cube(const glm::vec3& position, const glm::vec3& scale, const glm::vec4& color) : m_position(position), m_scale(scale), m_color(color) {}
+
+        void update (float dt);
 
         // Transform methods
         void setPosition(const glm::vec3& pos) {m_position = pos;}
@@ -26,20 +28,13 @@ class Cube
 
         void render(const glm::mat4& view, const glm::mat4& proj);
 
-    private:
         glm::mat4 getWorldMatrix() const;
+
+    private:
 
         // Variables for individual cube instance
         glm::vec3 m_position = glm::vec3(0.0f);
         glm::vec3 m_scale = glm::vec3(1.0f);
         glm::vec3 m_rotation = glm::vec3(0.0f);
         glm::vec4 m_color = glm::vec4(1.0f);
-        float m_tileSize = 3.0f;
-
-        // Shared resources for all Cube instances
-        static GLuint s_program;
-        static GLuint s_vbo;
-        static GLuint s_ibo;
-        static GLuint s_vao;
-        static int s_refCount;
     };

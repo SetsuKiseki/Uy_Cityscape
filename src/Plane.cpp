@@ -3,7 +3,7 @@
 
 struct PlaneVertex
 {
-    GLfloat x,y,z;
+    GLfloat x, y, z;
     GLfloat u, v;
 };
 
@@ -22,11 +22,17 @@ Plane::Plane(int subdivisions)
         s_program = wolf::LoadShaders("data/plane.vsh", "data/plane.fsh");
         if(!s_program)
             printf("Plane failed to load shaders \n");
+        else
+        {
+            glUseProgram(s_program);
+            glUniform1i(glGetUniformLocation(s_program, "tex"), 0);
+        }
     }
     ++s_refCount;
+    
 
     _buildMesh(subdivisions);
-};
+}
 
 Plane::~Plane()
 {
@@ -58,6 +64,9 @@ void Plane::_buildMesh(int subdivisions)
             v.x = -0.5f + (float)col / (float)n;
             v.y = 0.0f;
             v.z = -0.5f + (float)row / (float)n;
+
+            v.u = (float)col / (float)n;
+            v.v = (float)row / (float)n;
             verts.push_back(v);
         }
     }
@@ -118,6 +127,20 @@ void Plane::_buildMesh(int subdivisions)
         );
         glEnableVertexAttribArray(posAttr);
     }
+
+    int uvAttr = glGetAttribLocation(s_program, "a_uv");
+    if(uvAttr >= 0)
+    {
+        glVertexAttribPointer(
+            uvAttr,
+            2,
+            GL_FLOAT,
+            GL_FALSE,
+            sizeof(PlaneVertex),
+            0
+        );
+        glEnableVertexAttribArray(uvAttr);
+    }
     glBindVertexArray(0);
 }
 
@@ -139,6 +162,13 @@ void Plane::render(const glm::mat4& view, const glm::mat4& proj)
         glGetUniformLocation(s_program, "u_color"),
         1,
         glm::value_ptr(m_color)
+    );
+
+    // How many times the texture repeats across the plane so world size / tile size
+    glUniform2f(
+        glGetUniformLocation(s_program, "u_uvScale"),
+        m_scale.x / m_tileSize,
+        m_scale.z / m_tileSize
     );
     
     glBindVertexArray(m_vao);
