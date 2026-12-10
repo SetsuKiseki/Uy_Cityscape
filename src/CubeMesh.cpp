@@ -18,7 +18,7 @@ static const unsigned short gs_cubeIndices [] = {
     20, 21, 22,     20, 22, 23   // Bottom
 };
  
-// UV rule for every face: seen from OUTSIDE the cube, the bottom-left corner is (0,1), bottom-right (1,1),
+// UV rule for every face seen from outside the cube, the bottom-left corner is (0,1), bottom-right (1,1),
 // top-right (1,0), top-left (0,0). v = 0 is the TOP of the image because stb/TGA data starts at the top row.
 static const CubeVertex gs_cubeVertices[] = {
     // Front (+z)

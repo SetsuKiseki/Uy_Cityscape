@@ -3,8 +3,7 @@
 #include "../wolf/wolf.h"
 #include "../samplefw/Sample.h"
 #include "CubeManager.h"
-#include "../samplefw/OrbitCamera.h"
-#include "../samplefw/Grid3D.h"
+#include "Camera.h"
 
 class SampleCube: public Sample
 {
@@ -21,6 +20,5 @@ private:
     static const int ROWS = 20;
 
     CubeManager* m_pCubeManager   = nullptr;
-    OrbitCamera* m_pOrbitCam = nullptr;
-    Grid3D*      m_pGrid     = nullptr;
+    Camera*      m_pCamera        = nullptr;
 };

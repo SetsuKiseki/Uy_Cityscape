@@ -3,23 +3,16 @@
 #include <glm/glm.hpp>
 #include "../wolf/wolf.h"
 #include "../samplefw/SampleRunner.h"
-#include "sampleInterleaved.h"
-#include "sampleInterleavedIndexed.h"
 #include "sampleCube.h"
-#include "sampleMapBuffer.h"
-
-class Week2: public wolf::App
+class Project: public wolf::App
 {
 public:
-    Week2() : App("CityScape")
+    Project() : App("CityScape")
     {
-        //m_sampleRunner.addSample(new SampleInterleaved(this));
-        //m_sampleRunner.addSample(new SampleInterleavedIndexed(this));
         m_sampleRunner.addSample(new SampleCube(this));
-        //m_sampleRunner.addSample(new SampleMapBuffer(this));
     }
 
-    ~Week2()
+    ~Project()
     {
     }
 
@@ -49,6 +42,6 @@ private:
 };
 
 int main(int, char**) {
-    Week2 week2;
-    week2.run();
+    Project project;
+    project.run();
 }

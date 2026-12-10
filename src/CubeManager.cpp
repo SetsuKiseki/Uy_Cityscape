@@ -90,14 +90,8 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
             float z = (row - (rows - 1) / 2.0f) * spacing;
 
             Cube building(
-                glm::vec3(
-                    x,
-                    height / 2.0f,
-                    z),
-                glm::vec3(
-                    width,
-                    height,
-                    depth),
+                glm::vec3(x, height / 2.0f, z),
+                glm::vec3(width, height, depth),
                 glm::vec4(
                             wolf::randFloat(0.3f, 1.0f),
                             wolf::randFloat(0.3f, 1.0f),
@@ -128,7 +122,7 @@ void CubeManager::update(float dt)
 
 void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 {
-    // Bind the shared texture to unit 0 each frame; the ground and every building read from it
+    // Bind the shared texture to unit 0 each frame the ground and every building read from it
     m_pTexture->Bind(0);
 
     if(m_pGround)
@@ -152,7 +146,7 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
             m_locColor,
             1,
             glm::value_ptr(building.getColor()));
-        // This cube's scale, so the shader can size the UVs per face (without it the shader sees 0,0,0)
+        // This cube's scale
         glUniform3fv(
             m_locScale,
             1,

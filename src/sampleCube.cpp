@@ -7,8 +7,7 @@ SampleCube::~SampleCube()
 {
 	printf("Destroying Cube Sample\n");
 	delete m_pCubeManager;
-	delete m_pOrbitCam;
-	delete m_pGrid;
+	delete m_pCamera;
 }
 
 void SampleCube::init()
@@ -21,8 +20,8 @@ void SampleCube::init()
 		m_pCubeManager = new CubeManager();
 		m_pCubeManager -> buildCity(COLUMNS, ROWS, SPACING);
 
-		m_pOrbitCam = new OrbitCamera(m_pApp);
-		m_pOrbitCam -> focusOn(m_pCubeManager -> getBoundsMin(), m_pCubeManager -> getBoundsMax());
+		m_pCamera = new Camera(m_pApp);
+		m_pCamera -> focusOn(m_pCubeManager -> getBoundsMin(), m_pCubeManager -> getBoundsMax());
 	}
 
 	printf("Successfully initialized Cube Sample (%d buildings)\n", m_pCubeManager -> getBuildingCount());
@@ -76,7 +75,7 @@ void SampleCube::init()
 
 void SampleCube::update(float dt)
 {
-	m_pOrbitCam -> update(dt);
+	m_pCamera -> update(dt);
 	m_pCubeManager -> update(dt);
 }
 
@@ -86,8 +85,8 @@ void SampleCube::render(int width, int height)
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
 
-	glm::mat4 mProj = m_pOrbitCam->getProjMatrix(width, height);
-	glm::mat4 mView = m_pOrbitCam->getViewMatrix();
+	glm::mat4 mProj = m_pCamera->getProjMatrix(width, height);
+	glm::mat4 mView = m_pCamera->getViewMatrix();
 
 	m_pCubeManager -> render(mView, mProj);
 }
