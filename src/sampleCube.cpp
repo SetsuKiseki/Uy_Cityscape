@@ -1,5 +1,4 @@
 #include "sampleCube.h"
-#include "../samplefw/Grid2D.h"
 
 const float SPACING = 10.0f; // space between individual cubes
 
@@ -76,6 +75,9 @@ void SampleCube::init()
 void SampleCube::update(float dt)
 {
 	m_pCamera -> update(dt);
+
+	if(m_pApp -> isKeyJustDown('R')) m_pCubeManager -> randomize();
+
 	m_pCubeManager -> update(dt);
 }
 

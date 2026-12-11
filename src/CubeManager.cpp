@@ -72,37 +72,13 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
     m_pGround -> setColor(0.25f, 0.25f, 0.28f);
     m_pGround -> setTileSize(BRICK_TILE_SIZE);
 
-    // Prevents buildings from touching neighbours
-    const float maxWidth = wolf::min(MAX_WIDTH, spacing * 0.9f);
-    const float maxDepth = wolf::min(MAX_DEPTH, spacing * 0.9f);
+    m_columns = columns;
+    m_rows = rows;
+    m_spacing = spacing;
 
-    m_buildings.reserve(columns * rows);
-
-    for(int row = 0; row < rows; ++row)
-    {
-        for(int col = 0; col < columns; ++col)
-        {
-            float width  = wolf::randFloat(MIN_WIDTH, maxWidth);
-            float height = wolf::randFloat(MIN_HEIGHT, MAX_HEIGHT);
-            float depth  = wolf::randFloat(MIN_DEPTH, maxDepth);
-
-            float x = (col - (columns - 1) / 2.0f) * spacing;
-            float z = (row - (rows - 1) / 2.0f) * spacing;
-
-            Cube building(
-                glm::vec3(x, height / 2.0f, z),
-                glm::vec3(width, height, depth),
-                glm::vec4(
-                            wolf::randFloat(0.3f, 1.0f),
-                            wolf::randFloat(0.3f, 1.0f),
-                            wolf::randFloat(0.3f, 1.0f),
-                            1.0f
-                        )
-            );
-
-            m_buildings.push_back(building);
-        }
-    }
+    // one cube per grid cell, and randomize handles the rest
+    m_buildings.assign(columns * rows, Cube());
+    randomize();
 
     m_boundsMin = glm::vec3(
                     -groundWidth / 2.0f,
@@ -112,6 +88,37 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
                     groundWidth / 2.0f,
                     MAX_HEIGHT,
                     groundDepth / 2.0f);
+}
+
+void CubeManager::randomize()
+{
+    // Prevents buildings from touching neighbours
+    const float maxWidth = wolf::min(MAX_WIDTH, m_spacing * 0.9f);
+    const float maxDepth = wolf::min(MAX_DEPTH, m_spacing * 0.9f);
+
+    for(int i = 0; i < m_buildings.size(); ++i)
+    {
+        // turns list index into grid cell coordinates
+        int col = i % m_columns;
+        int row = i / m_columns;
+
+        float width = wolf::randFloat(MIN_WIDTH, maxWidth);
+        float height = wolf::randFloat(MIN_HEIGHT, MAX_HEIGHT);
+        float depth = wolf::randFloat(MIN_DEPTH, maxDepth);
+
+        float x = (col - (m_columns - 1) / 2.0f) * m_spacing;
+        float z = (row - (m_rows - 1) / 2.0f) * m_spacing;
+
+        Cube& building = m_buildings[i];
+        building.setScale(glm::vec3(width, height, depth));
+        building.setPosition(glm::vec3(x, height / 2.0f, z));
+        building.setColor(
+            wolf::randFloat(0.3f, 1.0f),
+            wolf::randFloat(0.3f, 1.0f),
+            wolf::randFloat(0.3f, 1.0f),
+            1.0f
+        );
+    }
 }
 
 void CubeManager::update(float dt)
