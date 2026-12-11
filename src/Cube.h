@@ -20,6 +20,10 @@ class Cube
         void setColor(const glm::vec4& color) {m_color = color;}
         void setColor(float r, float g, float b, float a = 1.0f) {m_color = glm::vec4(r,g,b,a);}
 
+        // Texture methods
+        void setTextureId(int id) {m_textureId = id;} // handles which texture the cube will use from a list 0 being first in the list
+        int getTextureId() const {return m_textureId;} 
+
         // Getters
         glm::vec3 getPosition() const {return m_position;}
         glm::vec3 getScale() const {return m_scale;}
@@ -37,4 +41,5 @@ class Cube
         glm::vec3 m_scale = glm::vec3(1.0f);
         glm::vec3 m_rotation = glm::vec3(0.0f);
         glm::vec4 m_color = glm::vec4(1.0f);
+        int m_textureId = 0;
     };

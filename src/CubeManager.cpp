@@ -1,4 +1,5 @@
 #include "CubeManager.h"
+#include <cstdio>
 
 static const float MIN_WIDTH  = 0.8f;
 static const float MAX_WIDTH  = 6.0f;
@@ -8,6 +9,84 @@ static const float MIN_DEPTH  = 0.8f;
 static const float MAX_DEPTH  = 6.0f;
 
 static const float BRICK_TILE_SIZE = 3.0f;
+
+struct BuildingType
+{
+    const char* path;
+    float tileSize;
+    float r, g, b;
+};
+
+// contains the path, then the colour placeholder if the textures don't work
+static const BuildingType BUILDING_TYPES[] = {
+    {"textures/wood.png",       2.0f, 0.60f, 0.40f, 0.20f},
+    {"textures/brick.tga",      3.0f, 0.75f, 0.25f, 0.20f},
+    {"textures/concrete.png",   3.0f, 0.55f, 0.55f, 0.55f},
+    {"textures/skyscraper.png", 6.0f, 0.25f, 0.55f, 0.98f}
+};
+static const int NUM_BUILDING_TYPES = sizeof(BUILDING_TYPES) / sizeof(BUILDING_TYPES[0]);
+
+static const char* GROUND_TEXTURE_PATH = "textures/ground.png";
+static const float GROUND_TILE_SIZE = 4.0f;
+static const float GROUND_R = 0.35f, GROUND_G = 0.55f, GROUND_B = 0.25f; // green placeholder
+
+static const bool TEXTURE_FOLLOWS_HEIGHT = true;
+
+static const float TINT_MIN = 0.75f;
+
+// Acts like the GMOD missing purple textures
+static wolf::Texture* _makeFallbackTexture(float r, float g, float b)
+{
+    unsigned char data[8 * 8 * 4];
+    for(int y = 0; y < 8; ++y)
+    {
+        for(int x = 0; x < 8; ++x)
+        {
+            bool light = (((x / 2) + (y / 2)) % 2) == 0;
+            float k = light ? 1.0f : 0.4f;
+            unsigned char* px = &data[(y * 8 + x) * 4];
+            px[0] = (unsigned char)(r * k * 255.0f);
+            px[1] = (unsigned char)(g * k * 255.0f);
+            px[2] = (unsigned char)(b * k * 255.0f);
+            px[3] = 255;
+        }
+    }
+    return wolf::TextureManager::CreateTexture(data, 8, 8, wolf::Texture::FMT_8888);
+}
+
+static::wolf::Texture* _loadTexture(const char* path, float r, float g, float b)
+{
+    wolf::Texture* pTex = nullptr;
+
+    FILE* pFile = fopen(path, "rb");
+    if(pFile)
+    {
+        fclose(pFile);
+        pTex = wolf::TextureManager::CreateTexture(path);
+    }
+    else
+    {
+        printf("CubeManager: '%s' not found, using placeholder\n", path);
+        pTex = _makeFallbackTexture(r, g, b);
+    }
+
+    pTex->SetWrapMode(wolf::Texture::WM_Repeat);
+    return pTex;
+}
+
+// picks the building type based on the height
+static int _pickType(float height)
+{
+    if(!TEXTURE_FOLLOWS_HEIGHT)
+        return (int)wolf::randFloat(0.0f, (float)NUM_BUILDING_TYPES - 0.001f);
+    
+    float t = (height - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT);
+    t += wolf::randFloat(-0.25f, 0.25f);
+    if(t < 0.0f) t = 0.0f;
+    if(t > 0.999f) t = 0.999f;
+
+    return (int)(t * NUM_BUILDING_TYPES);
+}
 
 CubeManager::CubeManager()
 {
@@ -19,12 +98,11 @@ CubeManager::CubeManager()
     {
         m_locTransformed = glGetUniformLocation(m_program, "transformed");
         m_locColor = glGetUniformLocation(m_program, "u_color");
-        m_locScale       = glGetUniformLocation(m_program, "u_scale");
-        m_locTileSize    = glGetUniformLocation(m_program, "u_tileSize");
+        m_locScale = glGetUniformLocation(m_program, "u_scale");
+        m_locTileSize = glGetUniformLocation(m_program, "u_tileSize");
 
         glUseProgram(m_program);
         glUniform1i(glGetUniformLocation(m_program, "tex"), 0);
-        glUniform1f(m_locTileSize, BRICK_TILE_SIZE);  
     }
 
     m_pMesh = new CubeMesh(m_program);
@@ -32,22 +110,29 @@ CubeManager::CubeManager()
     // Textures
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-    m_pTexture = wolf::TextureManager::CreateTexture("textures/brick.tga");
-    m_pTexture->Bind(0);
-
-     // Wrap
+    for(int i = 0; i < NUM_BUILDING_TYPES; ++i)
+    {
+        const BuildingType& type = BUILDING_TYPES[i];
+        m_buildingTextures.push_back(_loadTexture(type.path, type.r, type.g, type.b));
+    }
+    m_pGroundTexture = _loadTexture(GROUND_TEXTURE_PATH, GROUND_R, GROUND_G, GROUND_B);
+    /*
+    // Wrap
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
     glGenerateMipmap(GL_TEXTURE_2D);
+    */
 }
 
 CubeManager::~CubeManager()
 {
     clear();
-    wolf::TextureManager::DestroyTexture(m_pTexture);
+    for(wolf::Texture* pTex : m_buildingTextures)
+        wolf::TextureManager::DestroyTexture(pTex);
+
     delete m_pMesh;
     glDeleteProgram(m_program);
 }
@@ -118,6 +203,7 @@ void CubeManager::randomize()
             wolf::randFloat(0.3f, 1.0f),
             1.0f
         );
+        building.setTextureId(_pickType(height));
     }
 }
 
@@ -129,8 +215,7 @@ void CubeManager::update(float dt)
 
 void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 {
-    // Bind the shared texture to unit 0 each frame the ground and every building read from it
-    m_pTexture->Bind(0);
+    m_pGroundTexture->Bind(0);
 
     if(m_pGround)
         m_pGround -> render(view, proj);
@@ -140,25 +225,36 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 
     const glm::mat4 viewProj = proj * view;
 
-    for(const Cube& building : m_buildings)
+    for(int type = 0; type < NUM_BUILDING_TYPES; ++type)
     {
-        glm::mat4 transformed = viewProj * building.getWorldMatrix();
+        m_buildingTextures[type] -> Bind(0);
+        glUniform1f(m_locTileSize, BUILDING_TYPES[type].tileSize);
+        for(const Cube& building : m_buildings)
+        {
+            if(building.getTextureId() != type)
+                continue;
+            
+            glm::mat4 transformed = viewProj * building.getWorldMatrix();
 
-        glUniformMatrix4fv(
-            m_locTransformed,
-            1,
-            GL_FALSE,
-            glm::value_ptr(transformed));
-        glUniform4fv(
-            m_locColor,
-            1,
-            glm::value_ptr(building.getColor()));
+            glUniformMatrix4fv(
+                m_locTransformed,
+                1,
+                GL_FALSE,
+                glm::value_ptr(transformed)
+            );
+            glUniform4fv(
+                m_locColor,
+                1,
+                glm::value_ptr(building.getColor())
+            );
         // This cube's scale
-        glUniform3fv(
-            m_locScale,
-            1,
-            glm::value_ptr(building.getScale()));
+            glUniform3fv(
+                m_locScale,
+                1,
+                glm::value_ptr(building.getScale())
+            );
 
         m_pMesh->draw();
+        }
     }
 }

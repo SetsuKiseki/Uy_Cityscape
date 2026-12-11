@@ -35,7 +35,8 @@ private:
 
     // How the cubes are drawn. The shape (mesh) and the shader program with its uniform locations
     CubeMesh*      m_pMesh = nullptr;
-    wolf::Texture* m_pTexture = nullptr;
+    std::vector<wolf::Texture*> m_buildingTextures; // contains Ids of different textures that can be used by any of the cubes
+    wolf::Texture* m_pGroundTexture = nullptr;
     GLuint m_program = 0;
     GLint  m_locTransformed = -1;
     GLint  m_locColor = -1;
