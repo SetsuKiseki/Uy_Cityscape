@@ -8,3 +8,4 @@
 6) E = camera moves downward
 7) Y = turns on/off camera invert y
 8) T = resets camera to starting position
+9) R = randomizes city

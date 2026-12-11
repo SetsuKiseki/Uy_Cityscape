@@ -66,8 +66,8 @@ void Camera::update(float dt)
     glm::vec3 move = glm::vec3(0.0f);
     if(m_pApp -> isKeyDown('W')) move += forward;
     if(m_pApp -> isKeyDown('S')) move -= forward;
-    if(m_pApp -> isKeyDown('A')) move += right;
-    if(m_pApp -> isKeyDown('D')) move -= right;
+    if(m_pApp -> isKeyDown('D')) move += right;
+    if(m_pApp -> isKeyDown('A')) move -= right;
     if(m_pApp -> isKeyDown('Q')) move += up;
     if(m_pApp -> isKeyDown('E')) move -= up;
 

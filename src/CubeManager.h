@@ -16,6 +16,7 @@ public:
     CubeManager& operator = (const CubeManager&) = delete;
 
     void buildCity(int columns, int rows, float spacing);
+    void randomize();
     void clear();
     void update(float dt);
     void render(const glm::mat4& view, const glm::mat4& proj);
@@ -27,6 +28,9 @@ public:
 
 private:
     std::vector<Cube> m_buildings;
+    int m_columns = 0;
+    int m_rows = 0;
+    float m_spacing = 0.0f;
     Plane* m_pGround = nullptr;
 
     // How the cubes are drawn. The shape (mesh) and the shader program with its uniform locations
