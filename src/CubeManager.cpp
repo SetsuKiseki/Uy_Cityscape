@@ -26,10 +26,20 @@ static const BuildingType BUILDING_TYPES[] = {
 };
 static const int NUM_BUILDING_TYPES = sizeof(BUILDING_TYPES) / sizeof(BUILDING_TYPES[0]);
 
+// Ground
 static const char* GROUND_TEXTURE_PATH = "textures/ground.png";
 static const float GROUND_TILE_SIZE = 4.0f;
 static const float GROUND_R = 0.35f, GROUND_G = 0.55f, GROUND_B = 0.25f; // green placeholder
 
+// Roads
+static const char* ROAD_TEXTURE_PATH = "textures/road.png";
+static const float ROAD_R = 0.25f, ROAD_G = 0.25f, ROAD_B = 0.28f; // dark grey placeholder
+static const char* INTERSECTION_TEXTURE_PATH = "textures/road_intersection.png";
+static const float INTERSECTION_R = 0.40f, INTERSECTION_G = 0.40f, INTERSECTION_B = 0.48f; // light gray placholder
+static const float ROAD_WIDTH = 4.0f;
+static const float ROAD_CLEARANCE = 0.2f;
+
+// if true the buildings get the taller types in the table and false means every type is equally likely on every building
 static const bool TEXTURE_FOLLOWS_HEIGHT = true;
 
 static const float TINT_MIN = 0.75f;
@@ -58,6 +68,7 @@ static::wolf::Texture* _loadTexture(const char* path, float r, float g, float b)
 {
     wolf::Texture* pTex = nullptr;
 
+    // deals with file errors since wolf doesn't iirc
     FILE* pFile = fopen(path, "rb");
     if(pFile)
     {
@@ -116,6 +127,8 @@ CubeManager::CubeManager()
         m_buildingTextures.push_back(_loadTexture(type.path, type.r, type.g, type.b));
     }
     m_pGroundTexture = _loadTexture(GROUND_TEXTURE_PATH, GROUND_R, GROUND_G, GROUND_B);
+    m_pRoadTexture = _loadTexture(ROAD_TEXTURE_PATH, ROAD_R, ROAD_G, ROAD_B);
+    m_pIntersectionTexture = _loadTexture(INTERSECTION_TEXTURE_PATH, INTERSECTION_R, INTERSECTION_G, INTERSECTION_B);
     /*
     // Wrap
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
@@ -133,6 +146,9 @@ CubeManager::~CubeManager()
     for(wolf::Texture* pTex : m_buildingTextures)
         wolf::TextureManager::DestroyTexture(pTex);
 
+    wolf::TextureManager::DestroyTexture(m_pGroundTexture);
+    wolf::TextureManager::DestroyTexture(m_pRoadTexture);
+    wolf::TextureManager::DestroyTexture(m_pIntersectionTexture);
     delete m_pMesh;
     glDeleteProgram(m_program);
 }
@@ -143,6 +159,9 @@ void CubeManager::clear()
 
     delete m_pGround;
     m_pGround = nullptr;
+
+    delete m_pRoad;
+    m_pRoad = nullptr;
 }
 
 void CubeManager::buildCity(int columns, int rows, float spacing)
@@ -154,12 +173,25 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
 
     m_pGround = new Plane(0);
     m_pGround -> setScale(glm::vec3(groundWidth, 1.0f, groundDepth));
-    m_pGround -> setColor(0.25f, 0.25f, 0.28f);
-    m_pGround -> setTileSize(BRICK_TILE_SIZE);
+    m_pGround -> setColor(1.0f, 1.0f, 1.0f);
+    m_pGround -> setTileSize(GROUND_TILE_SIZE);
 
     m_columns = columns;
     m_rows = rows;
     m_spacing = spacing;
+
+    // Roads
+    const float maxFootprint = wolf::max(wolf::min(MAX_WIDTH, spacing * 0.9f), wolf::min(MAX_DEPTH, spacing * 0.9f));
+    const float gap = spacing - maxFootprint - 2.0f * ROAD_CLEARANCE;
+    m_roadWidth = wolf::min(ROAD_WIDTH, gap);
+    if(m_roadWidth < 0.5f) m_roadWidth = 0.0f; // just get rid of the road if the gap's to small
+
+    if(m_roadWidth > 0.0f)
+    {
+        m_pRoad = new Plane(0);
+        m_pRoad -> setColor(1.0f, 1.0f, 1.0f);
+        m_pRoad -> setTileSize(m_roadWidth);
+    }
 
     // one cube per grid cell, and randomize handles the rest
     m_buildings.assign(columns * rows, Cube());
@@ -220,6 +252,8 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
     if(m_pGround)
         m_pGround -> render(view, proj);
 
+    _renderRoads(view, proj);
+
     glUseProgram(m_program);
     m_pMesh->bind(); // once for all cubes
 
@@ -257,4 +291,59 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
         m_pMesh->draw();
         }
     }
+}
+
+void CubeManager::_renderRoads(const glm::mat4& view, const glm::mat4& proj)
+{
+    if(!m_pRoad) return;
+
+    const float w = m_roadWidth;
+    const float cityWidth = m_columns * m_spacing; // along x
+    const float cityDepth = m_rows * m_spacing; // along z
+
+    // the roads lie on y=0 so this deals with the z-fighting
+    // makes it so that everything drawn is nudged closer to the camer in the depth buffer
+    // negative means nudge it closer
+    glEnable(GL_POLYGON_OFFSET_FILL);
+
+    // Roads along the z-axis
+    m_pRoadTexture -> Bind(0);
+    glPolygonOffset(-1.0f, -1.0f);
+    m_pRoad -> setRotationY(MATH_PI / 2.0f);
+    m_pRoad -> setScale(glm::vec3(cityDepth + w, 1.0f, w));
+    for(int j = 0; j <= m_columns; ++j)
+    {
+        float x = (j - m_columns / 2.0f) * m_spacing;
+        m_pRoad -> setPosition(glm::vec3(x, 0.0f, 0.0f));
+        m_pRoad -> render(view, proj);
+    }
+
+    // Roads along the x-axis
+    glPolygonOffset(-2.0f, -2.0f);
+    m_pRoad -> setRotationY(0.0f);
+    m_pRoad -> setScale(glm::vec3(cityWidth + w, 1.0f, w));
+    for(int k = 0; k <= m_rows; ++k)
+    {
+        float z = (k - m_rows / 2.0f) * m_spacing;
+        m_pRoad -> setPosition(glm::vec3(0.0f, 0.0f, z));
+        m_pRoad -> render(view, proj);
+    }
+
+    // Intersections
+    m_pIntersectionTexture -> Bind(0);
+    glPolygonOffset(-3.0f, -3.0f);
+    m_pRoad -> setRotationY(0.0f);
+    m_pRoad -> setScale(glm::vec3(w, 1.0f, w));
+    for(int k = 0; k <= m_rows; ++k)
+    {
+        for(int j = 0; j <= m_columns; ++j)
+        {
+            float x = (j - m_columns / 2.0f) * m_spacing;
+            float z = (k - m_rows / 2.0f) * m_spacing;
+            m_pRoad -> setPosition(glm::vec3(x, 0.0f, z));
+            m_pRoad -> render(view, proj);
+        }
+    }
+
+    glDisable(GL_POLYGON_OFFSET_FILL);
 }

@@ -11,6 +11,10 @@ struct PlaneVertex
 GLuint Plane::s_program = 0;
 int Plane::s_refCount = 0;
 
+static GLint s_locTransformed = -1; 
+static GLint s_locColor = -1;
+static GLint s_locUvScale = -1;
+
 Plane::Plane(int subdivisions)
 {
     if(subdivisions < 0)
@@ -25,13 +29,16 @@ Plane::Plane(int subdivisions)
             printf("Plane failed to load shaders \n");
         else
         {
+            s_locTransformed = glGetUniformLocation(s_program, "transformed");
+            s_locColor = glGetUniformLocation(s_program, "u_color");
+            s_locUvScale = glGetUniformLocation(s_program, "u_uvScale");
+
             glUseProgram(s_program);
             glUniform1i(glGetUniformLocation(s_program, "tex"), 0);
         }
     }
     ++s_refCount;
     
-
     _buildMesh(subdivisions);
 }
 
@@ -46,6 +53,7 @@ Plane::~Plane()
     {
         glDeleteProgram(s_program);
         s_program = 0;
+        s_locTransformed = s_locColor = s_locUvScale = -1;
     }
 }
 
@@ -148,26 +156,27 @@ void Plane::_buildMesh(int subdivisions)
 void Plane::render(const glm::mat4& view, const glm::mat4& proj)
 {
     glm::mat4 world = glm::translate(glm::mat4(1.0f), m_position);
+    world = glm::rotate(world, m_rotationY, glm::vec3(0.0f, 1.0f, 0.0f));
     world = glm::scale(world, m_scale);
 
     glm::mat4 transformed = proj * view * world;
 
     glUseProgram(s_program);
     glUniformMatrix4fv(
-        glGetUniformLocation(s_program, "transformed"),
+        s_locTransformed,
         1,
         GL_FALSE,
         glm::value_ptr(transformed)
     );
     glUniform4fv(
-        glGetUniformLocation(s_program, "u_color"),
+        s_locColor,
         1,
         glm::value_ptr(m_color)
     );
 
     // How many times the texture repeats across the plane so world size / tile size
     glUniform2f(
-        glGetUniformLocation(s_program, "u_uvScale"),
+        s_locUvScale,
         m_scale.x / m_tileSize,
         m_scale.z / m_tileSize
     );

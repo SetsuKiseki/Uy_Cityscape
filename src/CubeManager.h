@@ -27,11 +27,19 @@ public:
     const glm::vec3& getBoundsMax() const {return m_boundsMax;}
 
 private:
+    void _renderRoads(const glm::mat4& view, const glm::mat4& proj);
+
     std::vector<Cube> m_buildings;
     int m_columns = 0;
     int m_rows = 0;
     float m_spacing = 0.0f;
     Plane* m_pGround = nullptr;
+
+    // Roads, uses the Plane code to make the roads
+    Plane* m_pRoad = nullptr;
+    float m_roadWidth = 0.0f;
+    wolf::Texture* m_pRoadTexture = nullptr;
+    wolf::Texture* m_pIntersectionTexture = nullptr;
 
     // How the cubes are drawn. The shape (mesh) and the shader program with its uniform locations
     CubeMesh*      m_pMesh = nullptr;
