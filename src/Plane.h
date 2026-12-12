@@ -15,6 +15,7 @@ public:
     void setScale(const glm::vec3& scale) {m_scale = scale;} // x, y, z
     void setScale(float uniformScale) {m_scale = glm::vec3(uniformScale);}
     void setColor(float r, float g, float b, float a = 1.0f) {m_color = glm::vec4(r, g, b, a);}
+    void setRotationY(float radians) {m_rotationY = radians;}
     void setTileSize(float worldUnits) {m_tileSize = worldUnits;}
     void render(const glm::mat4& view, const glm::mat4& proj);
 
@@ -32,5 +33,6 @@ private:
 
     glm::vec3 m_position = glm::vec3(0.0f);
     glm::vec3 m_scale = glm::vec3(1.0f);
+    float m_rotationY = 0.0f;
     glm::vec4 m_color = glm::vec4(0.247f, 0.608f, 0.043f, 1.0f);
 };
