@@ -177,6 +177,10 @@ CubeManager::CubeManager()
         m_locColor = glGetUniformLocation(m_program, "u_color");
         m_locScale = glGetUniformLocation(m_program, "u_scale");
         m_locTileSize = glGetUniformLocation(m_program, "u_tileSize");
+        m_locNormalMatrix = glGetUniformLocation(m_program, "u_normalMatrix");
+        m_locLightDir = glGetUniformLocation(m_program, "u_lightDir");
+        m_locLightColor = glGetUniformLocation(m_program, "u_lightColor");
+        m_locAmbient = glGetUniformLocation(m_program, "u_ambientLight");
 
         glUseProgram(m_program);
         glUniform1i(glGetUniformLocation(m_program, "tex"), 0);
@@ -332,13 +336,20 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 {
     m_pGroundTexture->Bind(0);
 
+    // the ground and roads get the same light as the buildings
     if(m_pGround)
-        m_pGround -> render(view, proj);
+        m_pGround -> render(view, proj, m_light);
 
     _renderRoads(view, proj);
 
     glUseProgram(m_program);
     m_pMesh->bind(); // once for all cubes
+
+    // the light is identical for every cube so it's uploaded once per frame here
+    // instead of per cube. The direction is normalized here so the shader can use it as is
+    glUniform3fv(m_locLightDir, 1, glm::value_ptr(glm::normalize(m_light.direction)));
+    glUniform3fv(m_locLightColor, 1, glm::value_ptr(m_light.color));
+    glUniform3fv(m_locAmbient, 1, glm::value_ptr(m_light.ambient));
 
     const glm::mat4 viewProj = proj * view;
 
@@ -354,7 +365,17 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
                 if(section.getTextureId() != tex)
                     continue;
             
-                glm::mat4 transformed = viewProj * section.getWorldMatrix();
+                const glm::mat4 world = section.getWorldMatrix();
+                glm::mat4 transformed = viewProj * world;
+
+                // lighting matrix
+                glm::mat3 normalMatrix = glm::transpose(glm::inverse(glm::mat3(world)));
+                glUniformMatrix3fv(
+                    m_locNormalMatrix,
+                    1,
+                    GL_FALSE,
+                    glm::value_ptr(normalMatrix)
+                );
 
                 glUniformMatrix4fv(
                     m_locTransformed,
@@ -402,7 +423,7 @@ void CubeManager::_renderRoads(const glm::mat4& view, const glm::mat4& proj)
     {
         float x = (j - m_columns / 2.0f) * m_spacing;
         m_pRoad -> setPosition(glm::vec3(x, 0.0f, 0.0f));
-        m_pRoad -> render(view, proj);
+        m_pRoad -> render(view, proj, m_light);
     }
 
     // Roads along the x-axis
@@ -413,7 +434,7 @@ void CubeManager::_renderRoads(const glm::mat4& view, const glm::mat4& proj)
     {
         float z = (k - m_rows / 2.0f) * m_spacing;
         m_pRoad -> setPosition(glm::vec3(0.0f, 0.0f, z));
-        m_pRoad -> render(view, proj);
+        m_pRoad -> render(view, proj, m_light);
     }
 
     // Intersections
@@ -428,7 +449,7 @@ void CubeManager::_renderRoads(const glm::mat4& view, const glm::mat4& proj)
             float x = (j - m_columns / 2.0f) * m_spacing;
             float z = (k - m_rows / 2.0f) * m_spacing;
             m_pRoad -> setPosition(glm::vec3(x, 0.0f, z));
-            m_pRoad -> render(view, proj);
+            m_pRoad -> render(view, proj, m_light);
         }
     }
 
