@@ -10,7 +10,21 @@ static const float MAX_DEPTH  = 6.0f;
 
 static const float BRICK_TILE_SIZE = 3.0f;
 
-struct BuildingType
+// Walls
+enum TextureId
+{
+    TEX_WOOD,
+    TEX_BRICK,
+    TEX_CONCRETE,
+    TEX_GLASS,
+    TEX_STOREFRONT,
+    TEX_STONE,
+    TEX_ROOF,
+    TEX_COUNT
+};
+
+// Changed from building type to texture definition
+struct TextureDef
 {
     const char* path;
     float tileSize;
@@ -18,13 +32,40 @@ struct BuildingType
 };
 
 // contains the path, then the colour placeholder if the textures don't work
-static const BuildingType BUILDING_TYPES[] = {
+static const TextureDef TEXTURES[] = {
     {"textures/wood.png",       2.0f, 0.60f, 0.40f, 0.20f},
     {"textures/brick.tga",      3.0f, 0.75f, 0.25f, 0.20f},
     {"textures/concrete.png",   3.0f, 0.55f, 0.55f, 0.55f},
-    {"textures/skyscraper.png", 6.0f, 0.25f, 0.55f, 0.98f}
+    {"textures/skyscraper.png", 6.0f, 0.25f, 0.55f, 0.98f},
+    {"textures/storefront.png", 3.0f, 0.90f, 0.75f, 0.30f},
+    {"textures/stone.png",      2.0f, 0.70f, 0.65f, 0.55f},
+    {"textures/roof.png",       3.0f, 0.30f, 0.30f, 0.35f}
 };
-static const int NUM_BUILDING_TYPES = sizeof(BUILDING_TYPES) / sizeof(BUILDING_TYPES[0]);
+static_assert(sizeof(TEXTURES) / sizeof(TEXTURES[0]) == TEX_COUNT, "Textures must have one row per TextureId");
+
+/*
+    Building Styles, basically handles which textures goes onto which cubes
+*/
+struct BuildingStyle
+{
+    int baseTex, bodyTex, topTex;
+    float baseHeight;
+    float topHeight;
+    float topInset; //top section footprint relative to the body, 1.0 means the same 0.85 means 15% narrower
+};
+
+static const BuildingStyle STYLES[] =
+{
+    {TEX_STONE, TEX_WOOD, TEX_ROOF, 0.4f, 0.5f, 1.00f}, // house
+    {TEX_STOREFRONT, TEX_BRICK, TEX_STONE, 0.4f, 0.5f, 1.00f}, // shop
+    {TEX_CONCRETE, TEX_GLASS, TEX_CONCRETE, 0.4f, 0.5f, 1.00f}, // office
+    {TEX_STONE, TEX_GLASS, TEX_CONCRETE, 0.4f, 0.5f, 1.00f} //tower
+};
+static const int NUM_STYLES = sizeof(STYLES) / sizeof(STYLES[0]);
+
+// So that the top and bottom don't take up too much space
+static const float MAX_BASE_FRACTION = 0.30f;
+static const float MAX_TOP_FRACTION = 0.25f;
 
 // Ground
 static const char* GROUND_TEXTURE_PATH = "textures/ground.png";
@@ -39,9 +80,11 @@ static const float INTERSECTION_R = 0.40f, INTERSECTION_G = 0.40f, INTERSECTION_
 static const float ROAD_WIDTH = 4.0f;
 static const float ROAD_CLEARANCE = 0.2f;
 
-// if true the buildings get the taller types in the table and false means every type is equally likely on every building
-static const bool TEXTURE_FOLLOWS_HEIGHT = true;
+// if true the buildings are laid out like a proper city
+static const bool STYLE_FOLLOWS_CENTRE = true;
+static const float STYLE_JITTER = 0.2f; // boundaries between districts
 
+// helps the textures keep their colour
 static const float TINT_MIN = 0.75f;
 
 // Acts like the GMOD missing purple textures
@@ -85,18 +128,27 @@ static::wolf::Texture* _loadTexture(const char* path, float r, float g, float b)
     return pTex;
 }
 
-// picks the building type based on the height
-static int _pickType(float height)
+// picks the building style depending on how close it is to the centre of the city 1 = dead centre, 0 = far into the corner
+static int _pickStyle(float centrality)
 {
-    if(!TEXTURE_FOLLOWS_HEIGHT)
-        return (int)wolf::randFloat(0.0f, (float)NUM_BUILDING_TYPES - 0.001f);
+    if(!STYLE_FOLLOWS_CENTRE)
+        return (int)wolf::randFloat(0.0f, (float)NUM_STYLES - 0.001f);
     
-    float t = (height - MIN_HEIGHT) / (MAX_HEIGHT - MIN_HEIGHT);
+    float t = centrality + wolf::randFloat(-STYLE_JITTER, STYLE_JITTER);
     t += wolf::randFloat(-0.25f, 0.25f);
     if(t < 0.0f) t = 0.0f;
     if(t > 0.999f) t = 0.999f;
 
-    return (int)(t * NUM_BUILDING_TYPES);
+    return (int)(t * NUM_STYLES);
+}
+
+// fills in the section of a cube
+static void _setSection(Cube& section, int textureId, const glm::vec3& position, const glm::vec3& scale, const glm::vec4& color)
+{
+    section.setPosition(position);
+    section.setScale(scale);
+    section.setColor(color);
+    section.setTextureId(textureId);
 }
 
 CubeManager::CubeManager()
@@ -121,10 +173,10 @@ CubeManager::CubeManager()
     // Textures
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-    for(int i = 0; i < NUM_BUILDING_TYPES; ++i)
+    for(int i = 0; i < NUM_STYLES; ++i)
     {
-        const BuildingType& type = BUILDING_TYPES[i];
-        m_buildingTextures.push_back(_loadTexture(type.path, type.r, type.g, type.b));
+        const TextureDef& def = TEXTURES[i];
+        m_buildingTextures.push_back(_loadTexture(def.path, def.r, def.g, def.b));
     }
     m_pGroundTexture = _loadTexture(GROUND_TEXTURE_PATH, GROUND_R, GROUND_G, GROUND_B);
     m_pRoadTexture = _loadTexture(ROAD_TEXTURE_PATH, ROAD_R, ROAD_G, ROAD_B);
@@ -194,7 +246,7 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
     }
 
     // one cube per grid cell, and randomize handles the rest
-    m_buildings.assign(columns * rows, Cube());
+    m_buildings.assign(columns * rows, Building());
     randomize();
 
     m_boundsMin = glm::vec3(
@@ -226,22 +278,41 @@ void CubeManager::randomize()
         float x = (col - (m_columns - 1) / 2.0f) * m_spacing;
         float z = (row - (m_rows - 1) / 2.0f) * m_spacing;
 
-        Cube& building = m_buildings[i];
-        building.setScale(glm::vec3(width, height, depth));
-        building.setPosition(glm::vec3(x, height / 2.0f, z));
-        building.setColor(
-            wolf::randFloat(0.3f, 1.0f),
-            wolf::randFloat(0.3f, 1.0f),
-            wolf::randFloat(0.3f, 1.0f),
-            1.0f
-        );
-        building.setTextureId(_pickType(height));
+        // checks how 'central' the cell is if that makes sense -1 is one edge and 1 is the other
+        float dx = (m_columns > 1) ? (col - (m_columns - 1) / 2.0f) / ((m_columns - 1) / 2.0f) : 0.0f;
+        float dz = (m_rows > 1) ? (row - (m_rows - 1) / 2.0f) / ((m_rows - 1) / 2.0f) : 0.0f;
+        float centrality = 1.0f -sqrt(dx * dx + dz * dz) / sqrt(2.0f);
+        
+        Building& building = m_buildings[i];
+        building.styleId = _pickStyle(centrality);
+        const BuildingStyle& style = STYLES[building.styleId];
+
+        // splits the height
+        float baseH = wolf::min(style.baseHeight, height * MAX_BASE_FRACTION);
+        float topH = wolf::min(style.topHeight, height * MAX_TOP_FRACTION);
+        float bodyH = height - baseH - topH;
+
+        // changed the random colors into a single gray one
+        float shade = wolf::randFloat(TINT_MIN, 1.0f);
+        glm::vec4 tint(shade, shade, shade, 1.0f);
+
+        // sections are centre at their own, well middle. body sits on base and top sits on body
+        float baseY = baseH / 2.0f;
+        float bodyY = baseH + bodyH / 2.0f;
+        float topY = baseH + bodyH + topH / 2.0f;
+
+        _setSection(building.sections[Building::BASE], style.baseTex,
+                    glm::vec3(x, baseY, z), glm::vec3(width, baseH, depth), tint);
+        _setSection(building.sections[Building::BODY], style.bodyTex,
+                    glm::vec3(x, bodyY, z), glm::vec3(width, bodyH, depth), tint);
+        _setSection(building.sections[Building::TOP], style.topTex,
+                    glm::vec3(x, topY, z), glm::vec3(width * style.topInset, topH, depth * style.topInset), tint);
     }
 }
 
 void CubeManager::update(float dt)
 {
-    for(Cube& building : m_buildings)
+    for(Building& building : m_buildings)
         building.update(dt);
 }
 
@@ -259,36 +330,40 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 
     const glm::mat4 viewProj = proj * view;
 
-    for(int type = 0; type < NUM_BUILDING_TYPES; ++type)
+    for(int tex = 0; tex < NUM_STYLES; ++tex)
     {
-        m_buildingTextures[type] -> Bind(0);
-        glUniform1f(m_locTileSize, BUILDING_TYPES[type].tileSize);
-        for(const Cube& building : m_buildings)
+        m_buildingTextures[tex] -> Bind(0);
+        glUniform1f(m_locTileSize, TEXTURES[tex].tileSize);
+        for(const Building& building : m_buildings)
         {
-            if(building.getTextureId() != type)
-                continue;
+            for(int s = 0; s < Building::SECTION_COUNT; ++s)
+            {
+                const Cube& section = building.sections[s];
+                if(section.getTextureId() != tex)
+                    continue;
             
-            glm::mat4 transformed = viewProj * building.getWorldMatrix();
+                glm::mat4 transformed = viewProj * section.getWorldMatrix();
 
-            glUniformMatrix4fv(
-                m_locTransformed,
-                1,
-                GL_FALSE,
-                glm::value_ptr(transformed)
-            );
-            glUniform4fv(
-                m_locColor,
-                1,
-                glm::value_ptr(building.getColor())
-            );
-        // This cube's scale
-            glUniform3fv(
-                m_locScale,
-                1,
-                glm::value_ptr(building.getScale())
-            );
+                glUniformMatrix4fv(
+                    m_locTransformed,
+                    1,
+                    GL_FALSE,
+                    glm::value_ptr(transformed)
+                );
+                glUniform4fv(
+                    m_locColor,
+                    1,
+                    glm::value_ptr(section.getColor())
+                );
+                // This cube's scale
+                glUniform3fv(
+                    m_locScale,
+                    1,
+                    glm::value_ptr(section.getScale())
+                );
 
-        m_pMesh->draw();
+            m_pMesh->draw();
+            }
         }
     }
 }
