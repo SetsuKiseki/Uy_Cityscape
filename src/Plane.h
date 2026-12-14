@@ -1,5 +1,6 @@
 #pragma once
 #include "../wolf/wolf.h"
+#include "Light.h"
 
 // I might use this to make terrain changes so that's why I'm using the plane code.
 class Plane
@@ -17,7 +18,7 @@ public:
     void setColor(float r, float g, float b, float a = 1.0f) {m_color = glm::vec4(r, g, b, a);}
     void setRotationY(float radians) {m_rotationY = radians;}
     void setTileSize(float worldUnits) {m_tileSize = worldUnits;}
-    void render(const glm::mat4& view, const glm::mat4& proj);
+    void render(const glm::mat4& view, const glm::mat4& proj, const DirectionalLight& light);
 
 private:
     void _buildMesh(int subdivision);

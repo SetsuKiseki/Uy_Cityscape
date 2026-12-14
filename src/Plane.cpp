@@ -14,6 +14,9 @@ int Plane::s_refCount = 0;
 static GLint s_locTransformed = -1; 
 static GLint s_locColor = -1;
 static GLint s_locUvScale = -1;
+static GLint s_locLightDir = -1;
+static GLint s_locLightColor = -1;
+static GLint s_locAmbient = -1;
 
 Plane::Plane(int subdivisions)
 {
@@ -32,6 +35,10 @@ Plane::Plane(int subdivisions)
             s_locTransformed = glGetUniformLocation(s_program, "transformed");
             s_locColor = glGetUniformLocation(s_program, "u_color");
             s_locUvScale = glGetUniformLocation(s_program, "u_uvScale");
+            // looks up the light uniforms once when the program is created
+            s_locLightDir = glGetUniformLocation(s_program, "u_lightDir");
+            s_locLightColor = glGetUniformLocation(s_program, "u_lightColor");
+            s_locAmbient = glGetUniformLocation(s_program, "u_ambientLight");
 
             glUseProgram(s_program);
             glUniform1i(glGetUniformLocation(s_program, "tex"), 0);
@@ -54,6 +61,7 @@ Plane::~Plane()
         glDeleteProgram(s_program);
         s_program = 0;
         s_locTransformed = s_locColor = s_locUvScale = -1;
+        s_locLightDir = s_locLightColor = s_locAmbient = -1;
     }
 }
 
@@ -153,7 +161,7 @@ void Plane::_buildMesh(int subdivisions)
     glBindVertexArray(0);
 }
 
-void Plane::render(const glm::mat4& view, const glm::mat4& proj)
+void Plane::render(const glm::mat4& view, const glm::mat4& proj, const DirectionalLight& light)
 {
     glm::mat4 world = glm::translate(glm::mat4(1.0f), m_position);
     world = glm::rotate(world, m_rotationY, glm::vec3(0.0f, 1.0f, 0.0f));
@@ -174,7 +182,13 @@ void Plane::render(const glm::mat4& view, const glm::mat4& proj)
         glm::value_ptr(m_color)
     );
 
-    // How many times the texture repeats across the plane so world size / tile size
+    // uploads the sun and the direction is normalized here so it's done once per draw instead of once per pixel
+    // so the DirectionalLight can hold any vector
+    glUniform3fv(s_locLightDir, 1, glm::value_ptr(glm::normalize(light.direction)));
+    glUniform3fv(s_locLightColor, 1, glm::value_ptr(light.color));
+    glUniform3fv(s_locAmbient, 1, glm::value_ptr(light.ambient));
+
+    // how many times the texture repeats across the plane so world size / tile size
     glUniform2f(
         s_locUvScale,
         m_scale.x / m_tileSize,
