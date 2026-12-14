@@ -43,29 +43,44 @@ static const TextureDef TEXTURES[] = {
 };
 static_assert(sizeof(TEXTURES) / sizeof(TEXTURES[0]) == TEX_COUNT, "Textures must have one row per TextureId");
 
-/*
-    Building Styles, basically handles which textures goes onto which cubes
-*/
+//Building Styles, basically handles which textures goes onto which cubes
+//Also yes i do know some of the textures don't match or doesn't fit well but at this point so long as they all look distinct enough
+//screw it :teriderp:
 struct BuildingStyle
 {
     int baseTex, bodyTex, topTex;
     float baseHeight;
     float topHeight;
     float topInset; //top section footprint relative to the body, 1.0 means the same 0.85 means 15% narrower
+    float minSize, maxSize;
+    float minHeight, maxHeight;
 };
 
 static const BuildingStyle STYLES[] =
-{
-    {TEX_STONE, TEX_WOOD, TEX_ROOF, 0.4f, 0.5f, 1.00f}, // house
-    {TEX_STOREFRONT, TEX_BRICK, TEX_STONE, 0.4f, 0.5f, 1.00f}, // shop
-    {TEX_CONCRETE, TEX_GLASS, TEX_CONCRETE, 0.4f, 0.5f, 1.00f}, // office
-    {TEX_STONE, TEX_GLASS, TEX_CONCRETE, 0.4f, 0.5f, 1.00f} //tower
+{ //  base                body        top        baseH topH  inset  footprint   height
+    {TEX_STONE,         TEX_WOOD,  TEX_ROOF,     0.4f, 0.5f, 1.00f, 2.5f, 3.8f, 2.5f, 3.5f},  // house
+    {TEX_STOREFRONT,    TEX_BRICK, TEX_STONE,    1.2f, 0.4f, 1.00f, 3.5f, 5.0f, 4.0f, 6.5f},  // shop
+    {TEX_CONCRETE,      TEX_GLASS, TEX_CONCRETE, 1.0f, 0.6f, 1.00f, 4.0f, 5.8f, 7.0f, 12.0f}, // office
+    {TEX_STONE,         TEX_GLASS, TEX_CONCRETE, 1.4f, 1.0f, 0.85f, 4.5f, 6.0f, 12.0f, 22.0f} //tower
 };
 static const int NUM_STYLES = sizeof(STYLES) / sizeof(STYLES[0]);
+
+// handles the weird sizes where the buildings are slabs and what not
+static const float MIN_DEPTH_RATIO = 0.75f;
+static const float MAX_DEPTH_RATIO = 1.25f;
 
 // So that the top and bottom don't take up too much space
 static const float MAX_BASE_FRACTION = 0.30f;
 static const float MAX_TOP_FRACTION = 0.25f;
+
+// the tallest a building can be, taken from the style table so it can't go out of date
+static float _tallestBuilding()
+{
+    float tallest = 0.0f;
+    for(int i = 0; i < NUM_STYLES; ++i)
+        tallest = wolf::max(tallest, STYLES[i].maxHeight);
+    return tallest;
+}
 
 // Ground
 static const char* GROUND_TEXTURE_PATH = "textures/ground.png";
@@ -135,7 +150,6 @@ static int _pickStyle(float centrality)
         return (int)wolf::randFloat(0.0f, (float)NUM_STYLES - 0.001f);
     
     float t = centrality + wolf::randFloat(-STYLE_JITTER, STYLE_JITTER);
-    t += wolf::randFloat(-0.25f, 0.25f);
     if(t < 0.0f) t = 0.0f;
     if(t > 0.999f) t = 0.999f;
 
@@ -173,7 +187,7 @@ CubeManager::CubeManager()
     // Textures
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 
-    for(int i = 0; i < NUM_STYLES; ++i)
+    for(int i = 0; i < TEX_COUNT; ++i)
     {
         const TextureDef& def = TEXTURES[i];
         m_buildingTextures.push_back(_loadTexture(def.path, def.r, def.g, def.b));
@@ -181,15 +195,6 @@ CubeManager::CubeManager()
     m_pGroundTexture = _loadTexture(GROUND_TEXTURE_PATH, GROUND_R, GROUND_G, GROUND_B);
     m_pRoadTexture = _loadTexture(ROAD_TEXTURE_PATH, ROAD_R, ROAD_G, ROAD_B);
     m_pIntersectionTexture = _loadTexture(INTERSECTION_TEXTURE_PATH, INTERSECTION_R, INTERSECTION_G, INTERSECTION_B);
-    /*
-    // Wrap
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-    glGenerateMipmap(GL_TEXTURE_2D);
-    */
 }
 
 CubeManager::~CubeManager()
@@ -255,7 +260,7 @@ void CubeManager::buildCity(int columns, int rows, float spacing)
                     -groundDepth / 2.0f);
     m_boundsMax = glm::vec3(
                     groundWidth / 2.0f,
-                    MAX_HEIGHT,
+                    _tallestBuilding(),
                     groundDepth / 2.0f);
 }
 
@@ -271,10 +276,6 @@ void CubeManager::randomize()
         int col = i % m_columns;
         int row = i / m_columns;
 
-        float width = wolf::randFloat(MIN_WIDTH, maxWidth);
-        float height = wolf::randFloat(MIN_HEIGHT, MAX_HEIGHT);
-        float depth = wolf::randFloat(MIN_DEPTH, maxDepth);
-
         float x = (col - (m_columns - 1) / 2.0f) * m_spacing;
         float z = (row - (m_rows - 1) / 2.0f) * m_spacing;
 
@@ -286,6 +287,17 @@ void CubeManager::randomize()
         Building& building = m_buildings[i];
         building.styleId = _pickStyle(centrality);
         const BuildingStyle& style = STYLES[building.styleId];
+
+        // TODO: cant really be bothered to but because it's split into cubes, some of the textures when repeating
+        // don't align well.
+        float width = wolf::randFloat(style.minSize, style.maxSize);
+        float height = wolf::randFloat(style.minHeight, style.maxHeight);
+        float depth = width * wolf::randFloat(MIN_DEPTH_RATIO, MAX_DEPTH_RATIO);
+
+        // keeps depth within the style's footprint range as well as not going past the road's max
+        depth = wolf::max(style.minSize, wolf::min(depth, style.maxSize));
+        width = wolf::min(width, maxWidth);
+        depth = wolf::min(depth, maxDepth);
 
         // splits the height
         float baseH = wolf::min(style.baseHeight, height * MAX_BASE_FRACTION);
@@ -330,7 +342,7 @@ void CubeManager::render(const glm::mat4& view, const glm::mat4& proj)
 
     const glm::mat4 viewProj = proj * view;
 
-    for(int tex = 0; tex < NUM_STYLES; ++tex)
+    for(int tex = 0; tex < TEX_COUNT; ++tex)
     {
         m_buildingTextures[tex] -> Bind(0);
         glUniform1f(m_locTileSize, TEXTURES[tex].tileSize);
