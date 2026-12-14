@@ -2,6 +2,7 @@
 #include <vector>
 #include "../wolf/wolf.h"
 #include "Cube.h"
+#include "Building.h"
 #include "CubeMesh.h"
 #include "Plane.h"
 
@@ -29,7 +30,7 @@ public:
 private:
     void _renderRoads(const glm::mat4& view, const glm::mat4& proj);
 
-    std::vector<Cube> m_buildings;
+    std::vector<Building> m_buildings;
     int m_columns = 0;
     int m_rows = 0;
     float m_spacing = 0.0f;
@@ -42,7 +43,7 @@ private:
     wolf::Texture* m_pIntersectionTexture = nullptr;
 
     // How the cubes are drawn. The shape (mesh) and the shader program with its uniform locations
-    CubeMesh*      m_pMesh = nullptr;
+    CubeMesh* m_pMesh = nullptr;
     std::vector<wolf::Texture*> m_buildingTextures; // contains Ids of different textures that can be used by any of the cubes
     wolf::Texture* m_pGroundTexture = nullptr;
     GLuint m_program = 0;
